@@ -4,7 +4,9 @@ import { ChapterHeader } from "@/components/ChapterHeader";
 import { NotAllowed } from "@/components/NotAllowed";
 import { ColoniesPracticeTest } from "@/components/ColoniesPracticeTest";
 import { PracticeTest } from "@/components/PracticeTest";
+import { StatesPracticeTest } from "@/components/StatesPracticeTest";
 import { COLONIES_CHAPTER_ID, COLONIES_PROMPTS } from "@/lib/content/colonies";
+import { STATES_CHAPTER_ID } from "@/lib/content/states";
 import { requirePageUser } from "@/lib/auth/server";
 import { getChapter } from "@/lib/content/catalog";
 import { chapterVisibleTo } from "@/lib/content/student";
@@ -35,11 +37,13 @@ export default async function PracticeTestPage({
   const testNote = upcoming ? (upcoming.isTestDay ? "Your test is today. You've got this!" : `Your class test is on ${weekday}.`) : null;
   return (
     <div className="kid-shell">
-      <p className="kid-kicker">{mode === "review" ? "Quick review" : "Practice test"}</p>
+      <p className="kid-kicker">{mode === "review" ? "Quick review" : chapter.id === STATES_CHAPTER_ID ? "Practice check" : "Practice test"}</p>
       <ChapterHeader subject={chapter.subject} title={chapter.titleKid} />
       {testNote ? <p className="story-hook">{testNote}</p> : null}
       {chapter.id === COLONIES_CHAPTER_ID ? (
         <ColoniesPracticeTest chapterId={chapter.id} lessons={bank.lessons} intro={bank.intro} startMode={mode} bankSize={bankSize(chapter.id)} sortPrompt={COLONIES_PROMPTS.sort} />
+      ) : chapter.id === STATES_CHAPTER_ID ? (
+        <StatesPracticeTest chapterId={chapter.id} lessons={bank.lessons} intro={bank.intro} startMode={mode} bankSize={bankSize(chapter.id)} />
       ) : (
         <PracticeTest chapterId={chapter.id} lessons={bank.lessons} intro={bank.intro} startMode={mode} bankSize={bankSize(chapter.id)} />
       )}

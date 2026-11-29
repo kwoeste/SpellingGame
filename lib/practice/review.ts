@@ -4,6 +4,12 @@ import { practiceBank } from "@/lib/practice/bank";
 import { DEFAULT_UPCOMING, ymdOrNull, type UpcomingTest } from "@/lib/practice/upcoming";
 
 /**
+ * Practice checks with no class date yet. Misses still enter spaced review after she finishes one.
+ * Adding a dated upcoming row later (the colonies pattern) makes that dated test own review instead.
+ */
+export const STANDING_PRACTICE_CHAPTERS = ["ss.states"] as const;
+
+/**
  * After a practice test's class date passes, its question bank joins her spaced review (the same
  * engine.review_schedule boxes the warm-up uses, target type "practice_fact"). Facts she missed or
  * never answered on her last full practice test come back first; facts she got right start in a
@@ -35,7 +41,16 @@ export function pastPracticeTests(nowMs: number, tests: UpcomingTest[] = DEFAULT
   return out;
 }
 
-export type PracticeFinish = { serverTs: number; mode: string; score: number | null; total: number | null; missed: string[]; misspelled: string[] };
+export type PracticeFinish = {
+  serverTs: number;
+  mode: string;
+  score: number | null;
+  total: number | null;
+  missed: string[];
+  misspelled: string[];
+  /** Fact ids in that sitting. Missing or null means the sitting was the whole bank. */
+  seen?: string[] | null;
+};
 
 export function practiceFinishes(events: Pick<StoredEvent, "type" | "serverTs" | "payload" | "isPreview">[], chapterId: string): PracticeFinish[] {
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -48,6 +63,7 @@ export function practiceFinishes(events: Pick<StoredEvent, "type" | "serverTs" |
       total: typeof e.payload?.total === "number" ? e.payload.total : null,
       missed: strings(e.payload?.missed),
       misspelled: strings(e.payload?.misspelled),
+      seen: Array.isArray(e.payload?.seen) ? strings(e.payload.seen) : null,
     }))
     .sort((a, b) => a.serverTs - b.serverTs);
 }
@@ -75,13 +91,41 @@ export function seedRow(factId: string, testDate: string, last: PracticeFinish |
 
 export type FactReview = ReviewRow & { seeded: boolean };
 
+/** Chapters whose check is always available, until a dated upcoming row is added for that chapter. */
+export function standingPracticeChapters(tests: UpcomingTest[] = DEFAULT_UPCOMING): string[] {
+  const dated = new Set(tests.filter((test) => test.kind === "practice-test").map((test) => test.refId));
+  return STANDING_PRACTICE_CHAPTERS.filter((id) => !dated.has(id) && Boolean(practiceBank(id)));
+}
+
+/** The dated past test, or a standing check anchored on the day she last finished one. */
+export function reviewTestFor(chapterId: string, tests: UpcomingTest[], finishes: PracticeFinish[], nowMs: number): PastPracticeTest | null {
+  const past = pastPracticeTests(nowMs, tests).find((test) => test.chapterId === chapterId);
+  if (past) return past;
+  if (!standingPracticeChapters(tests).includes(chapterId)) return null;
+  const last = lastFullFinish(finishes);
+  if (!last) return null;
+  const testDate = etDateKey(new Date(last.serverTs));
+  return {
+    id: `${chapterId}-practice`,
+    kind: "practice-test",
+    refId: chapterId,
+    title: chapterId,
+    testDate,
+    startDate: testDate,
+    chapterId,
+  };
+}
+
 export function factReviews(chapterId: string, testDate: string, last: PracticeFinish | null, rows: ReviewRow[]): FactReview[] {
   const bank = practiceBank(chapterId);
   if (!bank) return [];
   const byId = new Map(rows.map((r) => [r.targetId, r]));
-  return bank.facts.map((f) => {
+  const seen = last?.seen ?? null;
+  return bank.facts.flatMap((f): FactReview[] => {
     const row = byId.get(f.id);
-    return row ? { ...row, seeded: false } : { ...seedRow(f.id, testDate, last), seeded: true };
+    if (row) return [{ ...row, seeded: false }];
+    if (seen && !seen.includes(f.id)) return [];
+    return [{ ...seedRow(f.id, testDate, last), seeded: true }];
   });
 }
 
@@ -102,19 +146,27 @@ export function solidShare(reviews: FactReview[]): number {
 export type ChapterReviewState = { test: PastPracticeTest; reviews: FactReview[]; last: PracticeFinish | null; lastReview: PracticeFinish | null; due: FactReview[]; reviewedToday: boolean };
 
 /** Everything the planner, progress and the review attempt need, for every past practice test. */
+function reviewState(test: PastPracticeTest, events: Pick<StoredEvent, "type" | "serverTs" | "payload" | "isPreview">[], rows: ReviewRow[], nowMs: number, today: string): ChapterReviewState {
+  const finishes = practiceFinishes(events, test.chapterId);
+  const last = lastFullFinish(finishes);
+  const reviews = factReviews(test.chapterId, test.testDate, last, rows);
+  const reviewsDone = finishes.filter((f) => f.mode === "review");
+  const lastReview = reviewsDone[reviewsDone.length - 1] ?? null;
+  return { test, reviews, last, lastReview, due: dueFacts(reviews, nowMs), reviewedToday: reviewsDone.some((f) => etDateKey(new Date(f.serverTs)) === today) };
+}
+
 export async function practiceReviewStates(tx: LearnerTx, nowMs: number, tests: UpcomingTest[]): Promise<ChapterReviewState[]> {
   const past = pastPracticeTests(nowMs, tests);
-  if (!past.length) return [];
+  const standingIds = standingPracticeChapters(tests).filter((id) => !past.some((test) => test.chapterId === id));
+  if (!past.length && !standingIds.length) return [];
   const [rows, events] = await Promise.all([tx.listReviews(PRACTICE_FACT_TARGET), tx.eventsSince(0, ["game_event"])]);
   const today = etDateKey(new Date(nowMs));
-  return past.map((test) => {
-    const finishes = practiceFinishes(events, test.chapterId);
-    const last = lastFullFinish(finishes);
-    const reviews = factReviews(test.chapterId, test.testDate, last, rows);
-    const reviewsDone = finishes.filter((f) => f.mode === "review");
-    const lastReview = reviewsDone[reviewsDone.length - 1] ?? null;
-    return { test, reviews, last, lastReview, due: dueFacts(reviews, nowMs), reviewedToday: reviewsDone.some((f) => etDateKey(new Date(f.serverTs)) === today) };
+  const dated = past.map((test) => reviewState(test, events, rows, nowMs, today));
+  const standing = standingIds.flatMap((chapterId) => {
+    const test = reviewTestFor(chapterId, tests, practiceFinishes(events, chapterId), nowMs);
+    return test ? [reviewState(test, events, rows, nowMs, today)] : [];
   });
+  return [...dated, ...standing];
 }
 
 /** Save review answers (first try right = pass). Unknown facts and facts outside the chapter are ignored. */

@@ -8,11 +8,13 @@ function TypedAnswer({
   onValue,
   onHear,
   label,
+  hearLabel = "Hear the colony",
 }: {
   disabled?: boolean;
   onValue: (value: string) => void;
   onHear?: () => void;
   label: string;
+  hearLabel?: string;
 }) {
   const [text, setText] = useState("");
   useEffect(() => {
@@ -22,7 +24,7 @@ function TypedAnswer({
     <p>
       {onHear ? (
         <button type="button" className="btn secondary" disabled={disabled} onClick={onHear}>
-          🔊 Hear the colony
+          🔊 {hearLabel}
         </button>
       ) : null}{" "}
       <input
@@ -126,6 +128,8 @@ export function ColonySpellBox({
   disabled,
   onValue,
   onHear,
+  hearLabel,
+  typeLabel,
 }: {
   format: SpellFormatName;
   shown?: string[];
@@ -134,12 +138,14 @@ export function ColonySpellBox({
   disabled?: boolean;
   onValue: (value: string) => void;
   onHear?: () => void;
+  hearLabel?: string;
+  typeLabel?: string;
 }) {
   switch (format) {
     case "listen":
-      return <TypedAnswer disabled={disabled} onValue={onValue} onHear={onHear} label="Type the colony you hear" />;
+      return <TypedAnswer disabled={disabled} onValue={onValue} onHear={onHear} hearLabel={hearLabel} label={typeLabel ?? "Type the colony you hear"} />;
     case "sentence":
-      return <TypedAnswer disabled={disabled} onValue={onValue} label="Type the colony" />;
+      return <TypedAnswer disabled={disabled} onValue={onValue} label={typeLabel ?? "Type the colony"} />;
     case "blanks":
       return <BlankLetters shown={shown ?? []} disabled={disabled} onValue={onValue} />;
     case "scramble":

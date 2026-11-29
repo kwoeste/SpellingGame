@@ -27,8 +27,10 @@ export type PracticeFact = {
   why?: string;
   /** Match rows (definitions); answers[i][0] is the word for row i. */
   prompts?: string[];
-  /** Colonies pack only. Tells the practice page which activity to draw. */
+  /** Tells the practice page which activity to draw. */
   activity?: ColonyActivity;
+  /** Region or other group, used only to spread a sampled check. Never sent to the student. */
+  group?: string;
   /** Colony name shown on a sort card or a tap prompt. Not the region answer. */
   card?: string;
   /** Shape to light up for "name this colony". Never set on tap questions. */
