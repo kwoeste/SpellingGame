@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { ChapterPlayer } from "@/components/ChapterPlayer";
 import { ChapterHeader } from "@/components/ChapterHeader";
 import { ColoniesStudio } from "@/components/ColoniesStudio";
+import { StatesStudio } from "@/components/StatesStudio";
 import { NotAllowed } from "@/components/NotAllowed";
 import { WatchListen } from "@/components/WatchListen";
 import { coloniesPlayFrom, coloniesPlayIsGame, coloniesStudioProps } from "@/lib/content/colonies";
+import { STATES_CHAPTER_ID, statesPlayFrom, statesStudioProps } from "@/lib/content/states";
 import { watchListenFor } from "@/lib/content/nlm";
 import { requirePageUser } from "@/lib/auth/server";
 import { engineRepo } from "@/lib/engine/repos";
@@ -48,6 +50,8 @@ export default async function ChapterPage({
   const watchListen = watchListenFor(chapter.id);
   const coloniesPlay = chapter.id === "ss.colonies" ? coloniesPlayFrom(playParam) : null;
   const inColonyGame = coloniesPlay ? coloniesPlayIsGame(coloniesPlay) : false;
+  const statesPlay = chapter.id === STATES_CHAPTER_ID ? statesPlayFrom(playParam) : null;
+  const inStatesGame = statesPlay ? statesPlay !== "overview" : false;
   // First teach: only for a chapter she hasn't answered anything in (the chooser checks).
   const firstTeachStartWith = reteachItemId
     ? null
@@ -58,19 +62,20 @@ export default async function ChapterPage({
       <ChapterHeader subject={chapter.subject} title={chapter.titleKid} />
       {hasPracticeTest(chapter.id) ? (
         <p>
-          <a className="btn" href={practiceTestHref(chapter.id)}>📝 Practice test (like the Guided Notes)</a>
+          <a className="btn" href={practiceTestHref(chapter.id)}>{chapter.id === STATES_CHAPTER_ID ? "📝 Practice check (map, names, and spelling)" : "📝 Practice test (like the Guided Notes)"}</a>
         </p>
       ) : null}
       {coloniesPlay ? <ColoniesStudio {...coloniesStudioProps(coloniesPlay)} /> : null}
-      {studentChapter.storyHook && !inColonyGame ? <p className="story-hook">{studentChapter.storyHook}</p> : null}
+      {statesPlay ? <StatesStudio {...statesStudioProps(statesPlay)} /> : null}
+      {studentChapter.storyHook && !inColonyGame && !inStatesGame ? <p className="story-hook">{studentChapter.storyHook}</p> : null}
       {/* Admin-only banner, rendered on the server so the text never ships in a client bundle. */}
       {isAdmin && chapter.pendingReligionReview ? (
         <p className="notice">Admin note: Religion chapters are hidden from Mae until approved.</p>
       ) : null}
-      {inColonyGame ? null : (
+      {inColonyGame || inStatesGame ? null : (
         <ChapterPlayer chapter={studentChapter} isAdmin={isAdmin} nextChapterHref={nextChapterHref} reteachItemId={reteachItemId} reteachStartWith={reteachStartWith} firstTeachStartWith={firstTeachStartWith} media={watchListen} />
       )}
-      {watchListen && !inColonyGame ? <WatchListen data={watchListen} /> : null}
+      {watchListen && !inColonyGame && !inStatesGame ? <WatchListen data={watchListen} /> : null}
     </div>
   );
 }

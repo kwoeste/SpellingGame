@@ -7,11 +7,15 @@
  *
  * Spelling (List D-2 and Middle Ages Unit 2 Lesson 10) — generate and upload every missing clip:
  *   XAI_API_KEY=... DATABASE_URL=<neon owner url> npx -y tsx scripts/tts-prewarm.ts --area=spelling --voice=luna --rates=0.85,0.7,1
+ *
+ * 50 states pack (lessons, games, and the practice check). Missing clips fall back to the device voice:
+ *   XAI_API_KEY=... DATABASE_URL=<neon owner url> npx -y tsx scripts/tts-prewarm.ts --area=ss.states --voice=luna
  */
 import { prewarmSpellingClips } from "@/lib/spelling/clips";
-import { listChapters } from "@/lib/content/catalog";
+import { getChapter, listChapters } from "@/lib/content/catalog";
 import { listRecaps } from "@/lib/content/recaps";
 import { coloniesSpokenLines } from "@/lib/content/colonies";
+import { statesSpokenLines } from "@/lib/content/states";
 import { bankSize, practiceBank, practiceBankIds, practiceHelp } from "@/lib/practice/bank";
 import { DEFAULT_GROK_VOICE, TTS_MAX_CHARS, isGrokVoiceId, normalizeTtsText, rateToSpeed } from "@/lib/tts/core";
 import { synthesize, ttsCacheKey } from "@/lib/tts/server";
@@ -53,6 +57,31 @@ function studyTexts(): string[] {
   return out;
 }
 
+/** Lessons, game prompts, hooks, and the practice-check lines for ss.states. */
+function statesTexts(): string[] {
+  const out = [...statesSpokenLines()];
+  const chapter = getChapter("ss.states");
+  if (chapter) {
+    out.push(chapter.bigQuestion);
+    if (chapter.storyHook) out.push(chapter.storyHook);
+    out.push(...chapter.sentences.map((sentence) => sentence.text));
+    out.push(...chapter.vocab.map((card) => `${card.word}. ${card.definition}`));
+  }
+  const bank = practiceBank("ss.states");
+  if (bank) {
+    out.push(bank.intro.heading, bank.intro.body);
+    for (const lesson of bank.lessons) out.push(lesson.learn.map((item) => item.explain).join(" "));
+    for (const fact of bank.facts) {
+      for (const text of fact.phrasings) {
+        const plain = text.replace(/\*\*/g, "").replace(/___/g, "blank");
+        out.push(plain);
+      }
+      if (fact.why) out.push(fact.why);
+    }
+  }
+  return out;
+}
+
 function watchTexts(): string[] {
   const out: string[] = [];
   for (const recap of listRecaps()) {
@@ -67,6 +96,7 @@ export const AREAS: Area[] = [
   { name: "study", texts: studyTexts },
   { name: "watch", texts: watchTexts },
   { name: "spelling", texts: prewarmSpellingClips },
+  { name: "ss.states", texts: statesTexts },
 ];
 
 function arg(name: string): string | undefined {

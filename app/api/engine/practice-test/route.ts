@@ -1,9 +1,10 @@
 import { getChapter } from "@/lib/content/catalog";
 import { COLONIES_CHAPTER_ID, coloniesMapPublic } from "@/lib/content/colonies";
+import { STATES_CHAPTER_ID, statesMapPublic } from "@/lib/content/states";
 import { chapterVisibleTo } from "@/lib/content/student";
 import { engineActor, engineJson, readJson } from "@/lib/engine/http";
 import { engineRepo } from "@/lib/engine/repos";
-import { factReviews, dueFacts, pastPracticeTests, practiceReviewStates, recordPracticeReview } from "@/lib/practice/review";
+import { factReviews, dueFacts, pastPracticeTests, practiceFinishes, practiceReviewStates, recordPracticeReview, reviewTestFor } from "@/lib/practice/review";
 import { loadUpcomingTests } from "@/lib/practice/upcoming-store";
 import { buildAttempt, gradeQuestion, hasPracticeTest, parseQid, practiceHelp, practiceWhy } from "@/lib/practice/bank";
 
@@ -27,13 +28,14 @@ export async function POST(req: Request) {
       const now = Date.now();
       const tests = await loadUpcomingTests();
       const past = pastPracticeTests(now, tests).find((t) => t.chapterId === chapterId);
-      if (!past) return engineJson({ questions: [], none: true });
       let due: string[];
       if (gate.actor.role === "student" && gate.actor.learnerId) {
         const state = await engineRepo().withLearner(gate.actor.learnerId, async (tx) => (await practiceReviewStates(tx, now, tests)).find((s) => s.test.chapterId === chapterId));
         due = state?.due.map((r) => r.targetId) ?? [];
-      } else {
+      } else if (past) {
         due = dueFacts(factReviews(chapterId, past.testDate, null, []), now).map((r) => r.targetId); // admin preview: nothing saved
+      } else {
+        return engineJson({ questions: [], none: true });
       }
       if (!due.length) return engineJson({ questions: [], none: true });
       return engineJson(attemptBody(chapterId, buildAttempt(chapterId, crypto.randomUUID(), due)));
@@ -57,19 +59,33 @@ export async function POST(req: Request) {
       .filter((r): r is { factId: string; correct: boolean } => !!r && typeof r === "object" && typeof (r as { factId?: unknown }).factId === "string" && typeof (r as { correct?: unknown }).correct === "boolean")
       .slice(0, 20);
     if (gate.actor.role !== "student" || !gate.actor.learnerId) return engineJson({ saved: 0, preview: true });
-    const past = pastPracticeTests(Date.now(), await loadUpcomingTests()).find((t) => t.chapterId === chapterId);
-    if (!past) return engineJson({ saved: 0 });
-    const saved = await engineRepo().withLearner(gate.actor.learnerId, (tx) => recordPracticeReview(tx, chapterId, past.testDate, results, Date.now()));
+    const now = Date.now();
+    const tests = await loadUpcomingTests();
+    const saved = await engineRepo().withLearner(gate.actor.learnerId, async (tx) => {
+      const events = await tx.eventsSince(0, ["game_event"]);
+      const anchor = reviewTestFor(chapterId, tests, practiceFinishes(events, chapterId), now);
+      if (!anchor) return 0;
+      return recordPracticeReview(tx, chapterId, anchor.testDate, results, now);
+    });
     return engineJson({ saved });
   }
   return engineJson({ error: "bad_request" }, 400);
 }
 
 function attemptBody(chapterId: string, questions: ReturnType<typeof buildAttempt>) {
-  if (chapterId !== COLONIES_CHAPTER_ID) return { questions };
-  const map = coloniesMapPublic();
-  return {
-    questions,
-    map: { viewBox: map.viewBox, oceanX: map.oceanX, compassX: map.compassX, compassY: map.compassY, shapes: map.shapes.map((shape) => ({ id: shape.id, d: shape.d })) },
-  };
+  if (chapterId === COLONIES_CHAPTER_ID) {
+    const map = coloniesMapPublic();
+    return {
+      questions,
+      map: { viewBox: map.viewBox, oceanX: map.oceanX, compassX: map.compassX, compassY: map.compassY, shapes: map.shapes.map((shape) => ({ id: shape.id, d: shape.d })) },
+    };
+  }
+  if (chapterId === STATES_CHAPTER_ID) {
+    const map = statesMapPublic();
+    return {
+      questions,
+      map: { viewBox: map.viewBox, width: map.width, height: map.height, shapes: map.shapes.map((shape) => ({ id: shape.id, d: shape.d, bounds: shape.bounds })) },
+    };
+  }
+  return { questions };
 }

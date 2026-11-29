@@ -38,6 +38,8 @@ export function coloniesFinishedPayload(input: {
   misspelled: string[];
   formats: string[];
   minutes: number;
+  /** Facts in this sitting, when the check samples the bank. Omit for a full-bank test. */
+  seen?: string[];
 }): Record<string, unknown> {
   return {
     game_id: "practice-test",
@@ -52,6 +54,7 @@ export function coloniesFinishedPayload(input: {
     misspelled: input.misspelled.slice(0, 40),
     formats: input.formats.slice(0, 40),
     minutes: input.minutes,
+    ...(input.seen ? { seen: input.seen.slice(0, 40) } : {}),
   };
 }
 
