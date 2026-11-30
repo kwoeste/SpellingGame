@@ -19,6 +19,21 @@ export type SpellingWord = {
   syllables?: string;
   /** Early help-ladder hint. Must not contain the whole word. */
   hint?: string;
+  /** Root for a prefix game, such as "close" for enclose. */
+  root?: string;
+  /** Prefix id matching a sort choice, such as "en". */
+  prefix?: string;
+  /** Spoken sort prompt when hearing the whole word would give away the answer. */
+  cue?: string;
+};
+
+/** Short lesson shown above the games. `spoken` is the read-aloud line (prewarmed). */
+export type SpellingLesson = {
+  title: string;
+  intro: string;
+  items: { id: string; label: string; meaning: string; example: string }[];
+  tip: string;
+  spoken: string;
 };
 
 export const LIST_ID = "spelling-d2";

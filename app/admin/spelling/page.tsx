@@ -47,7 +47,7 @@ export default async function SpellingAdminPage() {
   return (
     <div>
       <h1>Spelling</h1>
-      <p>The list with no date yet stays at the top of her Today plan. Set a date here or on <a href="/admin/upcoming-tests">Test dates</a>. After the date passes, that list moves into her spaced-review rotation.</p>
+      <p>Dated spelling lists go first on her Today plan, soonest test first. A list with no date yet stays pinned after those. Set a date here or on <a href="/admin/upcoming-tests">Test dates</a>. After the date passes, that list moves into her spaced-review rotation.</p>
       {spellingLists().map((list) => (
         <ListSection
           key={list.id}
