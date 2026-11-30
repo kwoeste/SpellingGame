@@ -24,6 +24,9 @@ export type UpcomingTest = {
 export const SPELLING_D2_TEST_DATE = "2026-11-06";
 /** Middle Ages list is pinned from this day. Set the test date at /admin/upcoming-tests (null until then). */
 export const SPELLING_U2L10_START_DATE = "2026-11-11";
+/** Prefix list (Lesson 15). A real test date outranks the undated Middle Ages list until the day after the test. */
+export const SPELLING_U2L15_START_DATE = "2026-11-30";
+export const SPELLING_U2L15_TEST_DATE = "2026-12-08";
 
 export const DEFAULT_UPCOMING: UpcomingTest[] = [
   { id: "savvas.ch3-2026-10-28", kind: "practice-test", refId: "savvas.ch3", title: "Science test: Living things and adaptations", testDate: "2026-10-28", startDate: "2026-10-26" },
@@ -33,6 +36,7 @@ export const DEFAULT_UPCOMING: UpcomingTest[] = [
   // add one practice-test row here and a migration, the same way ss.colonies did. Do not add it before then.
   { id: "spelling-d2", kind: "spelling", refId: "spelling-d2", title: "Spelling List D-2", testDate: SPELLING_D2_TEST_DATE, startDate: "2026-10-29" },
   { id: "spelling-u2l10", kind: "spelling", refId: "spelling-u2l10", title: "Spelling: Middle Ages words (Unit 2, Lesson 10)", testDate: null, startDate: SPELLING_U2L10_START_DATE },
+  { id: "spelling-u2l15", kind: "spelling", refId: "spelling-u2l15", title: "Spelling: Prefix words (Unit 2, Lesson 15)", testDate: SPELLING_U2L15_TEST_DATE, startDate: SPELLING_U2L15_START_DATE },
 ];
 /** Back-compat alias. */
 export const UPCOMING_TESTS = DEFAULT_UPCOMING;

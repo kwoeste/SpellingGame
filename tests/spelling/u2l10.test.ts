@@ -84,7 +84,7 @@ describe("Middle Ages spelling list", () => {
   });
 
   it("study pages pass a list id, not the catalog object, into the client", () => {
-    for (const file of ["app/study/spelling-u2l10/page.tsx", "app/study/spelling-d2/page.tsx"]) {
+    for (const file of ["app/study/spelling-u2l10/page.tsx", "app/study/spelling-u2l15/page.tsx", "app/study/spelling-d2/page.tsx"]) {
       const source = readFileSync(file, "utf8");
       expect(source, file).toContain("listId={study.list.id}");
       expect(source, file).not.toContain("list={study.list}");

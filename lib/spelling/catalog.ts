@@ -1,5 +1,6 @@
-import { D2_WORDS, LIST_HREF as D2_HREF, LIST_ID as D2_ID, LIST_SHORT_TITLE as D2_SHORT, LIST_TITLE as D2_TITLE, VOWEL_KEY, type SpellingWord, type Vowel } from "@/lib/spelling/list-d2";
+import { D2_WORDS, LIST_HREF as D2_HREF, LIST_ID as D2_ID, LIST_SHORT_TITLE as D2_SHORT, LIST_TITLE as D2_TITLE, VOWEL_KEY, type SpellingLesson, type SpellingWord, type Vowel } from "@/lib/spelling/list-d2";
 import { LIST_HREF as U2_HREF, LIST_ID as U2_ID, LIST_SHORT_TITLE as U2_SHORT, LIST_TITLE as U2_TITLE, SYLLABLE_CHOICES, U2L10_WORDS, syllableCount } from "@/lib/spelling/list-u2l10";
+import { LIST_HREF as U15_HREF, LIST_ID as U15_ID, LIST_SHORT_TITLE as U15_SHORT, LIST_TITLE as U15_TITLE, PREFIX_CHOICES, PREFIX_LESSON, PREFIX_NEXT_UP, U2L15_WORDS } from "@/lib/spelling/list-u2l15";
 
 export type SortChoice = { id: string; label: string; hint: string };
 
@@ -15,6 +16,10 @@ export type SpellingList = {
   sortPrompt: string;
   sortChoices: SortChoice[];
   sortKey: (word: SpellingWord) => string;
+  /** Plain lesson copy. The study page reads it on the client after resolving listId. */
+  lesson?: SpellingLesson;
+  /** Spoken "Next up" line when Sort is not the short-vowel game. */
+  sortNextUp?: string;
 };
 
 const VOWELS: Vowel[] = ["i", "o", "u"];
@@ -31,6 +36,20 @@ export const D2_LIST: SpellingList = {
   sortKey: (word) => word.vowel ?? "",
 };
 
+export const U2L15_LIST: SpellingList = {
+  id: U15_ID,
+  title: U15_TITLE,
+  shortTitle: U15_SHORT,
+  href: U15_HREF,
+  hook: "Say each word one syllable at a time, then spell it.",
+  words: U2L15_WORDS,
+  sortPrompt: "Which prefix turns this root into the spelling word?",
+  sortChoices: [...PREFIX_CHOICES],
+  sortKey: (word) => word.prefix ?? "",
+  lesson: PREFIX_LESSON,
+  sortNextUp: PREFIX_NEXT_UP,
+};
+
 export const U2L10_LIST: SpellingList = {
   id: U2_ID,
   title: U2_TITLE,
@@ -43,7 +62,7 @@ export const U2L10_LIST: SpellingList = {
   sortKey: (word) => String(syllableCount(word)),
 };
 
-const LISTS = [U2L10_LIST, D2_LIST];
+const LISTS = [U2L15_LIST, U2L10_LIST, D2_LIST];
 
 export function spellingLists(): SpellingList[] {
   return LISTS;

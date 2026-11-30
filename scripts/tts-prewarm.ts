@@ -5,7 +5,7 @@
  *
  *   XAI_API_KEY=... DATABASE_URL=<neon owner url> npx -y tsx scripts/tts-prewarm.ts [--area=practice,study,...] [--voice=luna] [--rates=0.85,0.7,1] [--dry-run]
  *
- * Spelling (List D-2 and Middle Ages Unit 2 Lesson 10) — generate and upload every missing clip:
+ * Spelling (List D-2, Middle Ages Unit 2 Lesson 10, and prefix words Unit 2 Lesson 15) — generate and upload every missing clip:
  *   XAI_API_KEY=... DATABASE_URL=<neon owner url> npx -y tsx scripts/tts-prewarm.ts --area=spelling --voice=luna --rates=0.85,0.7,1
  *
  * 50 states pack (lessons, games, and the practice check). Missing clips fall back to the device voice:

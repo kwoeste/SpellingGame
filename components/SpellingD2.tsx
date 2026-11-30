@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { SpellingPracticeTest } from "@/components/SpellingPracticeTest";
 import { useKidPrefs } from "@/components/ui/KidPrefs";
 import { D2_LIST, isVowelId, spellingList, type SpellingList } from "@/lib/spelling/catalog";
-import { SESSION_LINES, SESSION_NEXT_UP, SPELLING_HELP, SPELLING_GOT_IT, VOWEL_KEY, revealClip, trickClip, wordClip, type SpellingWord } from "@/lib/spelling/list-d2";
+import { SESSION_LINES, SESSION_NEXT_UP, SPELLING_HELP, SPELLING_GOT_IT, VOWEL_KEY, revealClip, trickClip, wordClip, type SpellingLesson, type SpellingWord } from "@/lib/spelling/list-d2";
 import { normalizeSpelling, type SpellingHelp, type SpellingMode, type WordStat } from "@/lib/spelling/engine";
 import type { SessionRound } from "@/lib/spelling/mix";
 import { COOLDOWN_MS, FLASH_STUDY_MS, answerAfterMiss, blankWord, canCover, isFirstTry, ladderNext, lockPrefix, markLetters, missMessage, praiseFor, requeue, tilesForPrefix, type LadderPhase } from "@/lib/spelling/feedback";
@@ -19,6 +19,25 @@ type CheckResult = { correct: boolean; help: Help; stat: WordStat | null; vowel?
 const ListContext = createContext<SpellingList>(D2_LIST);
 function useList(): SpellingList {
   return useContext(ListContext);
+}
+
+const big: React.CSSProperties = { minHeight: 56, fontSize: "1.15rem", touchAction: "manipulation" };
+
+function PrefixLesson({ lesson }: { lesson: SpellingLesson }) {
+  const prefs = useKidPrefs();
+  return (
+    <section className="card" aria-label={lesson.title}>
+      <h2 style={{ marginTop: 0 }}>{lesson.title}</h2>
+      <p>{lesson.intro}</p>
+      <ul>
+        {lesson.items.map((item) => (
+          <li key={item.id}><b>{item.label}</b> means {item.meaning}. Try it: {item.example}.</li>
+        ))}
+      </ul>
+      <p>{lesson.tip}</p>
+      <button className="btn secondary" style={big} onClick={() => prefs.speak(lesson.spoken)}>🔊 Hear the lesson</button>
+    </section>
+  );
 }
 
 function SyllableLine({ syllables }: { syllables: string }) {
@@ -40,8 +59,6 @@ const MODES: { id: SpellingMode; icon: string; title: string; blurb: string }[] 
   { id: "sort", icon: "🗂️", title: "Sort by sound", blurb: "Hear it. Short i, o, or u?" },
   { id: "mock", icon: "📝", title: "Mock test", blurb: "Every word, like the real test." },
 ];
-
-const big: React.CSSProperties = { minHeight: 56, fontSize: "1.15rem", touchAction: "manipulation" };
 
 function Highlight({ w }: { w: SpellingWord }) {
   return (
@@ -172,6 +189,7 @@ function SpellingScreen({ list = D2_LIST, testDate, daysLeft, preview = false, r
       {preview ? (
         <p className="story-hook" role="note">Admin preview: you can try every mode, but practice from an admin account isn&apos;t saved. Only Mae&apos;s answers count toward stars and the admin stats.</p>
       ) : null}
+      {list.lesson ? <PrefixLesson lesson={list.lesson} /> : null}
       {rounds?.length ? (
         <section className="kid-card" style={{ padding: 20, textAlign: "center" }}>
           <div style={{ fontSize: "2rem" }} aria-hidden>🎮✨</div>
@@ -210,6 +228,7 @@ function SpellingScreen({ list = D2_LIST, testDate, daysLeft, preview = false, r
                     <span title={pattern} style={{ fontSize: "0.85rem" }}>{s?.mastered ? "⭐ mastered" : s && s.streak > 0 ? `${s.streak}/3 in a row` : pattern}</span>
                   </div>
                   {w.syllables ? <SyllableLine syllables={w.syllables} /> : null}
+                  {w.root && w.prefix ? <p style={{ margin: "4px 0 0" }}>{list.sortChoices.find((choice) => choice.id === w.prefix)?.label ?? `${w.prefix}-`} + {w.root}</p> : null}
                   {w.definition ? <p style={{ margin: "4px 0 0" }}>{w.definition}</p> : null}
                   <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                     <button className="btn" style={big} aria-label={`Hear ${w.word}`} onClick={() => prefs.speak(wordClip(w))}>🔊 Hear it</button>
@@ -244,7 +263,12 @@ export const NEXT_UP_MS = 4000;
 /** Plays the planned rounds in order with a short "Next up" break between games, ending with a mock check and a finish screen. */
 function modeTitle(list: SpellingList, mode: string): string {
   if (mode === "sort" && list.sortPrompt.toLowerCase().includes("syllable")) return "Sort by syllables";
+  if (mode === "sort" && list.sortPrompt.toLowerCase().includes("prefix")) return "Prefix game";
   return MODES.find((m) => m.id === mode)?.title ?? mode;
+}
+
+function sortSpeakLine(word: SpellingWord): string {
+  return word.cue ?? wordClip(word);
 }
 
 function GuidedSession({ rounds, onRefresh, onExit, preview }: { rounds: SessionRound[]; onRefresh: () => void; onExit: () => void; preview: boolean }) {
@@ -261,7 +285,8 @@ function GuidedSession({ rounds, onRefresh, onExit, preview }: { rounds: Session
 
   useEffect(() => {
     if (!between || !round || complete) return;
-    prefs.speak(at === 0 ? SESSION_LINES.start : SESSION_NEXT_UP[round.mode]);
+    const nextLine = round.mode === "sort" && list.sortNextUp ? list.sortNextUp : SESSION_NEXT_UP[round.mode];
+    prefs.speak(at === 0 ? SESSION_LINES.start : nextLine);
     const t = setTimeout(() => setBetween(false), NEXT_UP_MS);
     return () => clearTimeout(t);
   }, [at, between]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -286,7 +311,7 @@ function GuidedSession({ rounds, onRefresh, onExit, preview }: { rounds: Session
         <h2>Session complete! 🏆</h2>
         {check ? <p style={{ fontSize: "1.4rem", margin: "4px 0" }}>Spelling check: <b>{check.right} of {check.total}</b> {check.right === check.total ? "🌟" : ""}</p> : null}
         <ul style={{ listStyle: "none", padding: 0, fontSize: "1.15rem" }}>
-          {results.filter((r) => r.mode !== "mock").map((r, i) => { const m = MODES.find((x) => x.id === r.mode)!; return <li key={i}>{m.icon} {m.title}: ⭐ {r.right} of {r.total} first try</li>; })}
+          {results.filter((r) => r.mode !== "mock").map((r, i) => { const m = MODES.find((x) => x.id === r.mode)!; return <li key={i}>{m.icon} {modeTitle(list, r.mode)}: ⭐ {r.right} of {r.total} first try</li>; })}
         </ul>
         {missed.length ? <p style={{ fontSize: "1.15rem" }}>Words to keep practicing: <b>{missed.join(", ")}</b></p> : <p>Every word right. Amazing!</p>}
         {preview ? <p className="story-hook" role="note">Preview: nothing from this session was saved.</p> : null}
@@ -307,7 +332,7 @@ function GuidedSession({ rounds, onRefresh, onExit, preview }: { rounds: Session
         <p style={{ fontSize: "1.1rem", margin: 0 }}>{at === 0 ? "Here's today's spelling mix!" : "Great job! 🎉"}</p>
         <div style={{ fontSize: "3.2rem" }} aria-hidden>{info.icon}</div>
         <h2 style={{ margin: "4px 0" }}>{round.mode === "mock" ? "Next up: Quick spelling check!" : `Next up: ${modeTitle(list, round.mode)}!`}</h2>
-        <p style={{ fontSize: "1.1rem" }}>{round.mode === "mock" ? `${round.words.length} words, mixed questions. Read each one carefully.` : `${info.blurb} ${round.words.length} words.`}</p>
+        <p style={{ fontSize: "1.1rem" }}>{round.mode === "mock" ? `${round.words.length} words, mixed questions. Read each one carefully.` : `${round.mode === "sort" ? list.sortPrompt : info.blurb} ${round.words.length} words.`}</p>
         <button className="btn" style={{ ...big, minWidth: 220 }} onClick={() => setBetween(false)} autoFocus>Let&apos;s go →</button>
       </section>
     );
@@ -405,7 +430,8 @@ function Round({ mode, words, onDone, onAgain, againLabel = "Another round" }: {
     setPrefix("");
     setShownLetters(0);
     setCopyTries(0);
-    if (mode === "listen" || mode === "sort") prefs.speak(wordClip(word));
+    if (mode === "listen") prefs.speak(wordClip(word));
+    if (mode === "sort") prefs.speak(sortSpeakLine(word));
     setTimeout(() => inputRef.current?.focus(), 50);
   }, [idx, queue]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -595,8 +621,12 @@ function Round({ mode, words, onDone, onAgain, againLabel = "Another round" }: {
         </div>
       ) : mode === "sort" ? (
         <div>
-          <button className="btn" aria-label="Hear the word" style={{ fontSize: "3rem", minWidth: 120, minHeight: 100, margin: "12px auto", borderRadius: 24 }} onClick={hear}>🔊</button>
-          <p style={{ fontSize: "1.5rem", fontWeight: 700, margin: "4px 0" }}>{word.word}</p>
+          <button className="btn" aria-label={word.cue ? "Hear the question" : "Hear the word"} style={{ fontSize: "3rem", minWidth: 120, minHeight: 100, margin: "12px auto", borderRadius: 24 }} onClick={() => prefs.speak(sortSpeakLine(word))}>🔊</button>
+          {word.cue && word.root ? (
+            <p style={{ fontSize: "2rem", fontWeight: 700, margin: "4px 0" }}>{word.root} → ?</p>
+          ) : (
+            <p style={{ fontSize: "1.5rem", fontWeight: 700, margin: "4px 0" }}>{word.word}</p>
+          )}
           <p style={{ fontSize: "1.2rem" }}>{list.sortPrompt}</p>
           <div className="sp-row">
             {list.sortChoices.map((choice) => (
@@ -605,7 +635,11 @@ function Round({ mode, words, onDone, onAgain, againLabel = "Another round" }: {
               </button>
             ))}
           </div>
-          {right ? <p style={{ fontSize: "1.6rem" }}><Highlight w={word} /></p> : null}
+          {right && word.root ? (
+            <p style={{ fontSize: "1.6rem" }}>{list.sortChoices.find((choice) => choice.id === word.prefix)?.label ?? word.prefix} + {word.root} = <Highlight w={word} /></p>
+          ) : right ? (
+            <p style={{ fontSize: "1.6rem" }}><Highlight w={word} /></p>
+          ) : null}
           {right && word.syllables ? <SyllableLine syllables={word.syllables} /> : null}
         </div>
       ) : (
