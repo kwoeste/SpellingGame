@@ -21,8 +21,8 @@ const mae = { role: "student" as const, learnerId: SEEDED_LEARNER_ID };
 const at = (iso: string) => Date.parse(iso);
 const noAi = { ai: async () => null };
 const NOV30 = at("2026-11-30T15:00:00Z");
+const DEC7 = at("2026-12-07T15:00:00Z");
 const DEC8 = at("2026-12-08T15:00:00Z");
-const DEC9 = at("2026-12-09T15:00:00Z");
 const word = (name: string) => U2L15_WORDS.find((item) => item.word === name)!;
 
 const SPOKEN = [
@@ -106,10 +106,10 @@ describe("prefix spelling list", () => {
     expect(source).not.toContain("list={study.list}");
     expect(source).not.toContain("sortKey");
     expect(source).not.toContain("use client");
-    const html = renderToStaticMarkup(createElement(SpellingD2, { listId: U2L15_LIST.id, testDate: "2026-12-08", daysLeft: 8 }));
+    const html = renderToStaticMarkup(createElement(SpellingD2, { listId: U2L15_LIST.id, testDate: "2026-12-07", daysLeft: 7 }));
     expect(html).toContain(U2L15_LIST.title);
-    expect(html).toContain("8 days until the test");
-    expect(html).toContain("Tuesday, December 8");
+    expect(html).toContain("7 days until the test");
+    expect(html).toContain("Monday, December 7");
     expect(html).toContain("Prefixes: en-, non-, and un-");
     expect(html).toContain("close becomes enclose");
     expect(html).toContain("Prefix game");
@@ -136,27 +136,27 @@ describe("prefix list on the Today plan", () => {
     expect(plan?.blocks[0]).toMatchObject({
       href: "/study/spelling-u2l15",
       locked: true,
-      detail: "8 days left · 0 of 15 mastered",
+      detail: "7 days left · 0 of 15 mastered",
     });
-    const testDay = await todayPlan(memoryEngineRepo, mae, null, DEC8, noAi);
+    const testDay = await todayPlan(memoryEngineRepo, mae, null, DEC7, noAi);
     expect(testDay?.blocks[0]).toMatchObject({
       id: "upcoming:spelling-u2l15",
       detail: "Test today! · 0 of 15 mastered",
     });
-    expect(activeUpcomingTests(DEC8).find((item) => item.id === "spelling-u2l15")?.isTestDay).toBe(true);
+    expect(activeUpcomingTests(DEC7).find((item) => item.id === "spelling-u2l15")?.isTestDay).toBe(true);
   });
 
   it("moves into spaced review after the test and leaves the Middle Ages list pinned", async () => {
-    expect(activeUpcomingTests(DEC9).map((item) => item.id)).toEqual(["spelling-u2l10"]);
-    expect(pastSpellingLists(DEC9).map((item) => item.refId)).toEqual(["spelling-u2l15", "spelling-d2"]);
-    const earlier = DEC8;
+    expect(activeUpcomingTests(DEC8).map((item) => item.id)).toEqual(["spelling-u2l10"]);
+    expect(pastSpellingLists(DEC8).map((item) => item.refId)).toEqual(["spelling-u2l15", "spelling-d2"]);
+    const earlier = DEC7;
     const nextOccasion = earlier + 31 * 60_000;
     for (const item of D2_WORDS) {
       await checkSpelling(memoryEngineRepo, mae, { word: item.word, typed: item.word, mode: "listen", misses: 0, list: "spelling-d2" }, earlier);
       await checkSpelling(memoryEngineRepo, mae, { word: item.word, typed: item.word, mode: "listen", misses: 0, list: "spelling-d2" }, earlier + 1000);
       await checkSpelling(memoryEngineRepo, mae, { word: item.word, typed: item.word, mode: "listen", misses: 0, list: "spelling-d2" }, nextOccasion);
     }
-    const plan = await todayPlan(memoryEngineRepo, mae, null, DEC9, noAi);
+    const plan = await todayPlan(memoryEngineRepo, mae, null, DEC8, noAi);
     expect(plan?.blocks[0]?.id).toBe("upcoming:spelling-u2l10");
     expect(plan?.blocks.some((block) => block.id === "upcoming:spelling-u2l15")).toBe(false);
     expect(plan?.blocks.find((block) => block.id === "spelling-review:spelling-u2l15")).toMatchObject({
