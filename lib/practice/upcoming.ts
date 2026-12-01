@@ -26,7 +26,7 @@ export const SPELLING_D2_TEST_DATE = "2026-11-06";
 export const SPELLING_U2L10_START_DATE = "2026-11-11";
 /** Prefix list (Lesson 15). A real test date outranks the undated Middle Ages list until the day after the test. */
 export const SPELLING_U2L15_START_DATE = "2026-11-30";
-export const SPELLING_U2L15_TEST_DATE = "2026-12-08";
+export const SPELLING_U2L15_TEST_DATE = "2026-12-07";
 
 export const DEFAULT_UPCOMING: UpcomingTest[] = [
   { id: "savvas.ch3-2026-10-28", kind: "practice-test", refId: "savvas.ch3", title: "Science test: Living things and adaptations", testDate: "2026-10-28", startDate: "2026-10-26" },

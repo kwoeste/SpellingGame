@@ -10,8 +10,8 @@ export const LIST_SHORT_TITLE = "Spelling: Prefix words";
 export const LIST_HREF = "/study/spelling-u2l15";
 /** First day the planner pins this list. The class test is LIST_TEST_DATE. */
 export const LIST_START_DATE = "2026-11-30";
-/** Tuesday. After this day the list leaves the top of the plan and joins spaced review. */
-export const LIST_TEST_DATE = "2026-12-08";
+/** Monday. After this day the list leaves the top of the plan and joins spaced review. */
+export const LIST_TEST_DATE = "2026-12-07";
 
 export const PREFIX_CHOICES = [
   { id: "en", label: "en-", hint: "to put into or to make" },
